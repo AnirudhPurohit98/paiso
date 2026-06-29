@@ -163,99 +163,64 @@ ALTER TABLE settlements       ENABLE ROW LEVEL SECURITY;
 ALTER TABLE activity_log      ENABLE ROW LEVEL SECURITY;
 ALTER TABLE recurring_expenses ENABLE ROW LEVEL SECURITY;
 
+-- ============================================================
+-- HELPER FUNCTIONS (SECURITY DEFINER to avoid RLS recursion)
+-- ============================================================
+CREATE OR REPLACE FUNCTION public.is_group_member(gid UUID)
+RETURNS BOOLEAN LANGUAGE SQL SECURITY DEFINER STABLE SET search_path = public AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM public.group_members WHERE group_id = gid AND user_id = auth.uid()
+  );
+$$;
+
+CREATE OR REPLACE FUNCTION public.is_group_admin(gid UUID)
+RETURNS BOOLEAN LANGUAGE SQL SECURITY DEFINER STABLE SET search_path = public AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM public.group_members WHERE group_id = gid AND user_id = auth.uid() AND role = 'admin'
+  );
+$$;
+
 -- Profiles
-CREATE POLICY "profiles_select_all"  ON profiles FOR SELECT USING (true);
-CREATE POLICY "profiles_update_own"  ON profiles FOR UPDATE USING (auth.uid() = id);
+CREATE POLICY "profiles_select_all" ON profiles FOR SELECT USING (true);
+CREATE POLICY "profiles_update_own" ON profiles FOR UPDATE USING (auth.uid() = id);
 
 -- Groups
-CREATE POLICY "groups_select_member" ON groups FOR SELECT USING (
-  EXISTS (SELECT 1 FROM group_members WHERE group_id = id AND user_id = auth.uid())
-);
+CREATE POLICY "groups_select_member" ON groups FOR SELECT USING (public.is_group_member(id));
 CREATE POLICY "groups_insert_auth"   ON groups FOR INSERT WITH CHECK (auth.uid() = created_by);
-CREATE POLICY "groups_update_admin"  ON groups FOR UPDATE USING (
-  EXISTS (SELECT 1 FROM group_members WHERE group_id = id AND user_id = auth.uid() AND role = 'admin')
-);
+CREATE POLICY "groups_update_admin"  ON groups FOR UPDATE USING (public.is_group_admin(id));
 
 -- Group Members
-CREATE POLICY "gm_select_member" ON group_members FOR SELECT USING (
-  EXISTS (SELECT 1 FROM group_members gm2 WHERE gm2.group_id = group_id AND gm2.user_id = auth.uid())
-);
-CREATE POLICY "gm_insert_admin_or_self" ON group_members FOR INSERT WITH CHECK (
-  auth.uid() = user_id
-  OR EXISTS (SELECT 1 FROM group_members gm2 WHERE gm2.group_id = group_id AND gm2.user_id = auth.uid() AND gm2.role = 'admin')
-);
-CREATE POLICY "gm_delete_self_or_admin" ON group_members FOR DELETE USING (
-  user_id = auth.uid()
-  OR EXISTS (SELECT 1 FROM group_members gm2 WHERE gm2.group_id = group_id AND gm2.user_id = auth.uid() AND gm2.role = 'admin')
-);
+CREATE POLICY "gm_select_member"        ON group_members FOR SELECT USING (public.is_group_member(group_id));
+CREATE POLICY "gm_insert_admin_or_self" ON group_members FOR INSERT WITH CHECK (auth.uid() = user_id OR public.is_group_admin(group_id));
+CREATE POLICY "gm_delete_self_or_admin" ON group_members FOR DELETE USING (user_id = auth.uid() OR public.is_group_admin(group_id));
 
 -- Expenses
-CREATE POLICY "expenses_select_member" ON expenses FOR SELECT USING (
-  EXISTS (SELECT 1 FROM group_members WHERE group_id = expenses.group_id AND user_id = auth.uid())
-);
-CREATE POLICY "expenses_insert_member" ON expenses FOR INSERT WITH CHECK (
-  EXISTS (SELECT 1 FROM group_members WHERE group_id = expenses.group_id AND user_id = auth.uid())
-  AND auth.uid() = created_by
-);
-CREATE POLICY "expenses_update_member" ON expenses FOR UPDATE USING (
-  EXISTS (SELECT 1 FROM group_members WHERE group_id = expenses.group_id AND user_id = auth.uid())
-);
-CREATE POLICY "expenses_delete_creator_or_admin" ON expenses FOR DELETE USING (
-  created_by = auth.uid()
-  OR EXISTS (SELECT 1 FROM group_members WHERE group_id = expenses.group_id AND user_id = auth.uid() AND role = 'admin')
-);
+CREATE POLICY "expenses_select_member"          ON expenses FOR SELECT USING (public.is_group_member(group_id));
+CREATE POLICY "expenses_insert_member"          ON expenses FOR INSERT WITH CHECK (public.is_group_member(group_id) AND auth.uid() = created_by);
+CREATE POLICY "expenses_update_member"          ON expenses FOR UPDATE USING (public.is_group_member(group_id));
+CREATE POLICY "expenses_delete_creator_or_admin" ON expenses FOR DELETE USING (created_by = auth.uid() OR public.is_group_admin(group_id));
 
 -- Expense Splits
 CREATE POLICY "splits_select_member" ON expense_splits FOR SELECT USING (
-  EXISTS (
-    SELECT 1 FROM expenses e
-    JOIN group_members gm ON gm.group_id = e.group_id
-    WHERE e.id = expense_splits.expense_id AND gm.user_id = auth.uid()
-  )
+  EXISTS (SELECT 1 FROM public.expenses e WHERE e.id = expense_id AND public.is_group_member(e.group_id))
 );
 CREATE POLICY "splits_insert_member" ON expense_splits FOR INSERT WITH CHECK (
-  EXISTS (
-    SELECT 1 FROM expenses e
-    JOIN group_members gm ON gm.group_id = e.group_id
-    WHERE e.id = expense_splits.expense_id AND gm.user_id = auth.uid()
-  )
+  EXISTS (SELECT 1 FROM public.expenses e WHERE e.id = expense_id AND public.is_group_member(e.group_id))
 );
 CREATE POLICY "splits_delete_member" ON expense_splits FOR DELETE USING (
-  EXISTS (
-    SELECT 1 FROM expenses e
-    JOIN group_members gm ON gm.group_id = e.group_id
-    WHERE e.id = expense_splits.expense_id AND gm.user_id = auth.uid()
-  )
+  EXISTS (SELECT 1 FROM public.expenses e WHERE e.id = expense_id AND public.is_group_member(e.group_id))
 );
 
 -- Settlements
-CREATE POLICY "settlements_select_member" ON settlements FOR SELECT USING (
-  EXISTS (SELECT 1 FROM group_members WHERE group_id = settlements.group_id AND user_id = auth.uid())
-);
-CREATE POLICY "settlements_insert_member" ON settlements FOR INSERT WITH CHECK (
-  EXISTS (SELECT 1 FROM group_members WHERE group_id = settlements.group_id AND user_id = auth.uid())
-  AND auth.uid() = created_by
-);
+CREATE POLICY "settlements_select_member" ON settlements FOR SELECT USING (public.is_group_member(group_id));
+CREATE POLICY "settlements_insert_member" ON settlements FOR INSERT WITH CHECK (public.is_group_member(group_id) AND auth.uid() = created_by);
 
 -- Activity Log
-CREATE POLICY "activity_select_member" ON activity_log FOR SELECT USING (
-  EXISTS (SELECT 1 FROM group_members WHERE group_id = activity_log.group_id AND user_id = auth.uid())
-);
-CREATE POLICY "activity_insert_member" ON activity_log FOR INSERT WITH CHECK (
-  EXISTS (SELECT 1 FROM group_members WHERE group_id = activity_log.group_id AND user_id = auth.uid())
-);
+CREATE POLICY "activity_select_member" ON activity_log FOR SELECT USING (public.is_group_member(group_id));
+CREATE POLICY "activity_insert_member" ON activity_log FOR INSERT WITH CHECK (public.is_group_member(group_id));
 
 -- Recurring Expenses
-CREATE POLICY "recurring_select_member" ON recurring_expenses FOR SELECT USING (
-  EXISTS (SELECT 1 FROM group_members WHERE group_id = recurring_expenses.group_id AND user_id = auth.uid())
-);
-CREATE POLICY "recurring_insert_member" ON recurring_expenses FOR INSERT WITH CHECK (
-  EXISTS (SELECT 1 FROM group_members WHERE group_id = recurring_expenses.group_id AND user_id = auth.uid())
-);
-CREATE POLICY "recurring_update_member" ON recurring_expenses FOR UPDATE USING (
-  EXISTS (SELECT 1 FROM group_members WHERE group_id = recurring_expenses.group_id AND user_id = auth.uid())
-);
-CREATE POLICY "recurring_delete_creator" ON recurring_expenses FOR DELETE USING (
-  created_by = auth.uid()
-  OR EXISTS (SELECT 1 FROM group_members WHERE group_id = recurring_expenses.group_id AND user_id = auth.uid() AND role = 'admin')
-);
+CREATE POLICY "recurring_select_member" ON recurring_expenses FOR SELECT USING (public.is_group_member(group_id));
+CREATE POLICY "recurring_insert_member" ON recurring_expenses FOR INSERT WITH CHECK (public.is_group_member(group_id));
+CREATE POLICY "recurring_update_member" ON recurring_expenses FOR UPDATE USING (public.is_group_member(group_id));
+CREATE POLICY "recurring_delete_creator" ON recurring_expenses FOR DELETE USING (created_by = auth.uid() OR public.is_group_admin(group_id));

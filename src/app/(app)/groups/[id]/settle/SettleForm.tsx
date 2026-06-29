@@ -44,6 +44,7 @@ export default function SettleForm({ groupId, currency, members, currentUserId, 
     try {
       await createSettlement(groupId, paidBy, paidTo, parseFloat(amount), currency, date, notes)
     } catch (err) {
+      if (err instanceof Error && (err as { digest?: string }).digest?.startsWith('NEXT_REDIRECT')) throw err
       setError(err instanceof Error ? err.message : 'Something went wrong')
       setLoading(false)
     }

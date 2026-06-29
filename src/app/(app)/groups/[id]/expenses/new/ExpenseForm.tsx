@@ -139,6 +139,7 @@ export default function ExpenseForm({ groupId, groupName, currency, members, cur
         }))
       )
     } catch (err) {
+      if (err instanceof Error && (err as { digest?: string }).digest?.startsWith('NEXT_REDIRECT')) throw err
       setError(err instanceof Error ? err.message : 'Something went wrong')
       setLoading(false)
     }

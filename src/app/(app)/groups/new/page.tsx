@@ -24,6 +24,7 @@ export default function NewGroupPage() {
       const formData = new FormData(e.currentTarget)
       await createGroup(formData)
     } catch (err) {
+      if (err instanceof Error && (err as { digest?: string }).digest?.startsWith('NEXT_REDIRECT')) throw err
       setError(err instanceof Error ? err.message : 'Something went wrong')
       setLoading(false)
     }
