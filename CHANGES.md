@@ -10,6 +10,10 @@
 - [x] `NEXT_REDIRECT` surfacing as an error when group is created
   - **Fix**: `redirect()` must be called outside `try/catch`, or `NEXT_REDIRECT` must be re-thrown if caught inside one. See CLAUDE.md for the correct pattern.
 
+- [x] Pie chart category colors are too similar — fixed with distinct per-category colors baked into `CATEGORIES` in `lib/categories.ts`
+
+- [x] Dashboard chart UX issues — monthly bar→line, bar labels on friends/groups, removed in-slice emojis, gray→green for settled
+
 - [ ] (add new bugs here as you find them)
 
 ---
@@ -22,21 +26,7 @@ _(move items here when you start working on them)_
 
 ## 📋 Pending Features
 
-### Expense categories
-- [x] **Expense category field** — every expense must have a category, used for filtering across dashboard and activity
-  - Add `category` column to `expenses` table (enum or text): `food`, `travel`, `transport`, `groceries`, `entertainment`, `utilities`, `rent`, `health`, `shopping`, `other`
-  - Required field on the "Add expense" form — dropdown or icon-grid picker, similar pattern to how split mode is selected
-  - Each category has an emoji/icon (🍽️ food, ✈️ travel, 🚗 transport, 🛒 groceries, 🎬 entertainment, ⚡ utilities, 🏠 rent, 💊 health, 🛍️ shopping, 📦 other)
-  - Show the category icon next to every expense row — in group expense lists, friend expense lists, and activity feed
-  - This is a dependency for "Dashboard charts" (category breakdown chart) and "Activity filters" (filter by type) below — build this first, then update the activity filter "Type" dropdown to use these categories
-
-### Dashboard
-- [ ] **Net balance summary** — total you are owed + total you owe across all groups and friend expenses combined
-- [ ] **Dashboard charts** — visual overview of spending
-  - Expenses breakdown by category (pie/donut chart) — uses the `category` field from expenses
-  - Money in vs money out (bar chart)
-  - Activity chart — number of transactions over time
-  - Monthly spend trend chart
+_(none currently — add new feature requests here)_
 
 ---
 
@@ -69,3 +59,7 @@ _(move items here when you start working on them)_
 - [x] Notifications tab — group invites moved here from dashboard, accept/decline flow
 - [x] Global activity tab — added to sidebar, chronological feed of all events across groups and friend expenses
 - [x] Activity filters — date range, type, group, friend, cost range, status
+- [x] Expense category field — category column on expenses, required on add-expense form, icon shown everywhere
+- [x] Net balance summary on dashboard
+- [x] Dashboard charts — category pie/donut chart, monthly activity bar chart (spent vs lent, last 6 months)
+- [x] More chart distributions — top 5 friends (horizontal bar), top 5 groups (horizontal bar), settled vs pending donut

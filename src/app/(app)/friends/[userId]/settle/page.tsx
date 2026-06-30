@@ -42,7 +42,7 @@ export default async function FriendSettlePage({ params }: { params: Promise<{ u
 
     if (shared) {
       directGroupId = shared.group_id
-      directGroupCurrency = (shared.groups as { currency: string }).currency
+      directGroupCurrency = (shared.groups as unknown as { currency: string }).currency
     }
   }
 

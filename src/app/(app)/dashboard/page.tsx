@@ -4,7 +4,9 @@ import { PlusCircle, Users, TrendingUp, TrendingDown, UserPlus } from 'lucide-re
 import { createClient } from '@/lib/supabase/server'
 import { calculateBalances, simplifyDebts } from '@/lib/balance'
 import { formatCurrency } from '@/lib/utils'
+import { CATEGORIES } from '@/lib/categories'
 import Avatar from '@/components/ui/Avatar'
+import DashboardCharts from './DashboardCharts'
 import type { Expense, Settlement, Profile } from '@/types'
 
 export default async function DashboardPage() {
@@ -29,9 +31,12 @@ export default async function DashboardPage() {
   let totalOwing = 0
   type FriendEntry = { userId: string; profile: Profile; balance: number; currency: string }
   const friendEntries: FriendEntry[] = []
+  let allExpenses: Expense[] = []
+  let allSettlements: Settlement[] = []
+  let allMembers: any[] = []
 
   if (allGroupIds.length > 0) {
-    const [{ data: expenses }, { data: settlements }, { data: allMembers }] = await Promise.all([
+    const [{ data: expenses }, { data: settlements }, { data: members }] = await Promise.all([
       supabase
         .from('expenses')
         .select('*, splits:expense_splits(*), paid_by_profile:profiles!expenses_paid_by_fkey(*)')
@@ -46,13 +51,14 @@ export default async function DashboardPage() {
         .in('group_id', allGroupIds),
     ])
 
+    allExpenses = (expenses ?? []) as unknown as Expense[]
+    allSettlements = (settlements ?? []) as unknown as Settlement[]
+    allMembers = members ?? []
+
     const profileMap = new Map<string, Profile>()
-    for (const m of allMembers ?? []) {
+    for (const m of allMembers) {
       if (m.profile) profileMap.set(m.user_id, m.profile as unknown as Profile)
     }
-
-    const allExpenses = (expenses ?? []) as unknown as Expense[]
-    const allSettlements = (settlements ?? []) as unknown as Settlement[]
 
     const balances = calculateBalances(allExpenses, allSettlements)
     const debts = simplifyDebts(balances, profileMap)
@@ -69,8 +75,7 @@ export default async function DashboardPage() {
       const groupBalances = calculateBalances(groupExpenses, groupSettlements)
       const myBalance = groupBalances.get(user.id) ?? 0
 
-      // Find the friend in this direct group
-      const friendMember = (allMembers ?? []).find(m => m.group_id === directGroupId && m.user_id !== user.id)
+      const friendMember = allMembers.find(m => m.group_id === directGroupId && m.user_id !== user.id)
       const directGroup = allGroups.find(g => g.id === directGroupId)
 
       if (friendMember?.profile) {
@@ -83,6 +88,99 @@ export default async function DashboardPage() {
       }
     }
   }
+
+  // --- Chart data (all computed from already-fetched allExpenses / allMembers) ---
+
+  // Category breakdown: user's share per category
+  const categoryTotals: Record<string, number> = {}
+  for (const exp of allExpenses) {
+    const myShare = Number((exp.splits as any[]).find((s: any) => s.user_id === user.id)?.amount ?? 0)
+    const cat = (exp as any).category ?? 'other'
+    categoryTotals[cat] = (categoryTotals[cat] ?? 0) + myShare
+  }
+  const categoryData = CATEGORIES
+    .map(c => ({ category: c.value, total: Math.round((categoryTotals[c.value] ?? 0) * 100) / 100 }))
+    .filter(d => d.total > 0)
+    .sort((a, b) => b.total - a.total)
+
+  // Monthly trend: last 6 months
+  const now = new Date()
+  const months: { key: string; label: string }[] = []
+  for (let i = 5; i >= 0; i--) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1)
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
+    const label = d.toLocaleString('default', { month: 'short' })
+    months.push({ key, label })
+  }
+  const monthlyMap: Record<string, { spent: number; received: number }> = {}
+  for (const m of months) monthlyMap[m.key] = { spent: 0, received: 0 }
+  const sixMonthsAgoKey = months[0].key
+  for (const exp of allExpenses) {
+    const month = (exp.date as string).slice(0, 7)
+    if (!monthlyMap[month] || month < sixMonthsAgoKey) continue
+    const myShare = Number((exp.splits as any[]).find((s: any) => s.user_id === user.id)?.amount ?? 0)
+    monthlyMap[month].spent += myShare
+    if (exp.paid_by === user.id) monthlyMap[month].received += Number(exp.amount) - myShare
+  }
+  const monthlyData = months.map(m => ({
+    month: m.key,
+    label: m.label,
+    spent:    Math.round(monthlyMap[m.key].spent    * 100) / 100,
+    received: Math.round(monthlyMap[m.key].received * 100) / 100,
+  }))
+
+  // Top 5 friends by total shared expense (user's share)
+  const friendTotalsMap: Record<string, number> = {}
+  for (const directGroupId of directGroupIds) {
+    const friendMember = allMembers.find(m => m.group_id === directGroupId && m.user_id !== user.id)
+    if (!friendMember) continue
+    for (const exp of allExpenses.filter(e => e.group_id === directGroupId)) {
+      const myShare = Number((exp.splits as any[]).find((s: any) => s.user_id === user.id)?.amount ?? 0)
+      friendTotalsMap[friendMember.user_id] = (friendTotalsMap[friendMember.user_id] ?? 0) + myShare
+    }
+  }
+  const topFriends = Object.entries(friendTotalsMap)
+    .map(([userId, total]) => {
+      const m = allMembers.find(m => m.user_id === userId)
+      const p = m?.profile as any
+      const name = p?.full_name?.split(' ')[0] || p?.email?.split('@')[0] || 'Friend'
+      return { name, total: Math.round(total * 100) / 100, id: userId }
+    })
+    .filter(d => d.total > 0)
+    .sort((a, b) => b.total - a.total)
+    .slice(0, 5)
+
+  // Top 5 groups by total shared expense (user's share)
+  const groupTotalsMap: Record<string, number> = {}
+  for (const exp of allExpenses) {
+    if (!regularGroups.find(g => g.id === exp.group_id)) continue
+    const myShare = Number((exp.splits as any[]).find((s: any) => s.user_id === user.id)?.amount ?? 0)
+    groupTotalsMap[exp.group_id] = (groupTotalsMap[exp.group_id] ?? 0) + myShare
+  }
+  const topGroups = Object.entries(groupTotalsMap)
+    .map(([groupId, total]) => {
+      const g = regularGroups.find(g => g.id === groupId)
+      return { name: g?.name ?? 'Group', total: Math.round(total * 100) / 100, id: groupId }
+    })
+    .filter(d => d.total > 0)
+    .sort((a, b) => b.total - a.total)
+    .slice(0, 5)
+
+  // Settled vs pending: of everything you've spent, what's been cleared vs still owed
+  let totalMyShare = 0
+  for (const exp of allExpenses) {
+    totalMyShare += Number((exp.splits as any[]).find((s: any) => s.user_id === user.id)?.amount ?? 0)
+  }
+  const settled = Math.max(0, totalMyShare - totalOwing)
+  const balanceData = [
+    { name: 'Settled', value: Math.round(settled * 100) / 100 },
+    { name: 'You owe', value: Math.round(totalOwing * 100) / 100 },
+  ]
+
+  // Primary currency (most common across groups)
+  const currencyCounts: Record<string, number> = {}
+  for (const g of allGroups) currencyCounts[g.currency] = (currencyCounts[g.currency] ?? 0) + 1
+  const primaryCurrency = Object.entries(currencyCounts).sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'INR'
 
   return (
     <div className="mx-auto max-w-4xl px-6 py-8">
@@ -129,6 +227,16 @@ export default async function DashboardPage() {
           </div>
         </div>
       )}
+
+      {/* Charts */}
+      <DashboardCharts
+        categoryData={categoryData}
+        monthlyData={monthlyData}
+        topFriends={topFriends}
+        topGroups={topGroups}
+        balanceData={balanceData}
+        currency={primaryCurrency}
+      />
 
       {/* With friends */}
       {friendEntries.length > 0 && (
