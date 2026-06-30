@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
-import type { SplitType } from '@/types'
+import type { SplitType, ExpenseCategory } from '@/types'
 
 type SplitInput = {
   user_id: string
@@ -19,6 +19,7 @@ export async function createExpense(
   currency: string,
   paidBy: string,
   splitType: SplitType,
+  category: ExpenseCategory,
   date: string,
   notes: string,
   splits: SplitInput[]
@@ -36,6 +37,7 @@ export async function createExpense(
       currency,
       paid_by: paidBy,
       split_type: splitType,
+      category,
       date,
       notes: notes || null,
       created_by: user.id,

@@ -85,11 +85,3 @@ npm run dev    # Start dev server
 npm run build  # Production build
 npm run lint   # ESLint
 ```
-
-# Pending Changes
-
-[x] Getting NEXT_REDIRECT message when the group is created.
-[] User should receive invite in their portal before they are added to the group
-[] Users can add expenses with each other as well, not mandatory to create group
-[] Separate activity tab for all users that lists activity
-[] Activity can be filtered by date (from -> to), type of expense, group, friends, cost (from -> to), paid/settled

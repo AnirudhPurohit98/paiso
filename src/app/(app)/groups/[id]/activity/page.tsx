@@ -35,7 +35,7 @@ function activityDescription(activity: Activity, currentUserId: string): string 
 }
 
 const typeColors: Record<string, string> = {
-  expense_added: 'bg-emerald-50 text-emerald-600',
+  expense_added: 'bg-orange-50 text-orange-600',
   expense_deleted: 'bg-red-50 text-red-500',
   settlement_added: 'bg-blue-50 text-blue-600',
   member_added: 'bg-purple-50 text-purple-600',
@@ -84,7 +84,7 @@ export default async function ActivityPage({ params }: { params: Promise<{ id: s
           </Link>
           <Link
             href={`/groups/${id}/activity`}
-            className="border-b-2 border-emerald-600 px-4 py-2 text-sm font-medium text-emerald-600"
+            className="border-b-2 border-orange-600 px-4 py-2 text-sm font-medium text-orange-600"
           >
             Activity
           </Link>

@@ -7,6 +7,7 @@ import { formatCurrency, formatDate, formatRelativeDate } from '@/lib/utils'
 import Avatar from '@/components/ui/Avatar'
 import DeleteExpenseButton from './DeleteExpenseButton'
 import AddMemberForm from './AddMemberForm'
+import { CATEGORY_MAP } from '@/lib/categories'
 import type { Expense, Settlement, Profile, GroupMember } from '@/types'
 
 export default async function GroupPage({ params }: { params: Promise<{ id: string }> }) {
@@ -16,7 +17,7 @@ export default async function GroupPage({ params }: { params: Promise<{ id: stri
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect('/login')
 
-  const [{ data: group }, { data: memberRows }, { data: expenseRows }, { data: settlementRows }] =
+  const [{ data: group }, { data: memberRows }, { data: expenseRows }, { data: settlementRows }, { data: pendingInviteRows }] =
     await Promise.all([
       supabase.from('groups').select('*').eq('id', id).single(),
       supabase
@@ -33,6 +34,11 @@ export default async function GroupPage({ params }: { params: Promise<{ id: stri
         .select('*, paid_by_profile:profiles!settlements_paid_by_fkey(*), paid_to_profile:profiles!settlements_paid_to_fkey(*)')
         .eq('group_id', id)
         .order('created_at', { ascending: false }),
+      supabase
+        .from('invites')
+        .select('id, invitee_email')
+        .eq('group_id', id)
+        .eq('status', 'pending'),
     ])
 
   if (!group) notFound()
@@ -73,7 +79,7 @@ export default async function GroupPage({ params }: { params: Promise<{ id: stri
             </Link>
             <Link
               href={`/groups/${id}/expenses/new`}
-              className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700 transition-colors"
+              className="inline-flex items-center gap-2 rounded-lg bg-orange-600 px-4 py-2 text-sm font-medium text-white hover:bg-orange-700 transition-colors"
             >
               <PlusCircle className="h-4 w-4" />
               Add expense
@@ -85,7 +91,7 @@ export default async function GroupPage({ params }: { params: Promise<{ id: stri
         <div className="mt-5 flex gap-1 border-b border-gray-200">
           <Link
             href={`/groups/${id}`}
-            className="border-b-2 border-emerald-600 px-4 py-2 text-sm font-medium text-emerald-600"
+            className="border-b-2 border-orange-600 px-4 py-2 text-sm font-medium text-orange-600"
           >
             Expenses
           </Link>
@@ -108,7 +114,7 @@ export default async function GroupPage({ params }: { params: Promise<{ id: stri
       {Math.abs(myDebt) > 0.005 && (
         <div
           className={`mb-6 rounded-xl p-4 ${
-            myDebt > 0 ? 'bg-emerald-50 text-emerald-800' : 'bg-red-50 text-red-800'
+            myDebt > 0 ? 'bg-green-50 text-green-800' : 'bg-red-50 text-red-800'
           }`}
         >
           <p className="text-sm font-medium">
@@ -170,7 +176,7 @@ export default async function GroupPage({ params }: { params: Promise<{ id: stri
                 <p className="truncate text-xs text-gray-400">{m.profile?.email}</p>
               </div>
               {m.role === 'admin' && (
-                <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700">
+                <span className="rounded-full bg-orange-50 px-2 py-0.5 text-xs font-medium text-orange-700">
                   admin
                 </span>
               )}
@@ -178,7 +184,7 @@ export default async function GroupPage({ params }: { params: Promise<{ id: stri
           ))}
         </ul>
         <div className="border-t border-gray-100 px-4 py-3">
-          <AddMemberForm groupId={id} />
+          <AddMemberForm groupId={id} pendingInvites={pendingInviteRows ?? []} />
         </div>
       </div>
 
@@ -190,7 +196,7 @@ export default async function GroupPage({ params }: { params: Promise<{ id: stri
             <p className="text-sm text-gray-400">No expenses yet.</p>
             <Link
               href={`/groups/${id}/expenses/new`}
-              className="mt-3 inline-flex items-center gap-1 text-sm font-medium text-emerald-600 hover:text-emerald-700"
+              className="mt-3 inline-flex items-center gap-1 text-sm font-medium text-orange-600 hover:text-orange-700"
             >
               <PlusCircle className="h-4 w-4" />
               Add first expense
@@ -211,6 +217,9 @@ export default async function GroupPage({ params }: { params: Promise<{ id: stri
                   <div className="flex items-start justify-between gap-4">
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">
+                        <span className="text-base leading-none" title={CATEGORY_MAP[expense.category]?.label}>
+                          {CATEGORY_MAP[expense.category]?.emoji ?? '📦'}
+                        </span>
                         <p className="font-medium text-gray-900">{expense.title}</p>
                         {expense.is_recurring && (
                           <span className="rounded-full bg-purple-50 px-2 py-0.5 text-xs text-purple-600">
@@ -233,7 +242,7 @@ export default async function GroupPage({ params }: { params: Promise<{ id: stri
                       <p
                         className={`text-xs font-medium ${
                           netForMe > 0
-                            ? 'text-emerald-600'
+                            ? 'text-green-600'
                             : netForMe < 0
                             ? 'text-red-500'
                             : 'text-gray-400'

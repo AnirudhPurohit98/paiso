@@ -40,12 +40,17 @@ export async function createGroup(formData: FormData) {
       .in('email', memberEmails)
 
     if (profiles && profiles.length > 0) {
-      const membersToAdd = profiles
+      const invitesToSend = profiles
         .filter(p => p.id !== user.id)
-        .map(p => ({ group_id: group.id, user_id: p.id, role: 'member' as const }))
+        .map(p => ({
+          group_id: group.id,
+          invited_by: user.id,
+          invitee_email: p.email.toLowerCase(),
+          invitee_id: p.id,
+        }))
 
-      if (membersToAdd.length > 0) {
-        await supabase.from('group_members').insert(membersToAdd)
+      if (invitesToSend.length > 0) {
+        await supabase.from('invites').insert(invitesToSend)
       }
     }
   }

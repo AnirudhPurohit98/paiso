@@ -42,7 +42,7 @@ export default function RecurringRow({ recurring: initial, groupId, currency }: 
         type="button"
         onClick={handleToggle}
         className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors ${
-          isActive ? 'bg-emerald-500' : 'bg-gray-200'
+          isActive ? 'bg-orange-500' : 'bg-gray-200'
         }`}
         title={isActive ? 'Pause' : 'Resume'}
       >

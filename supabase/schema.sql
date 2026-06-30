@@ -21,6 +21,7 @@ CREATE TABLE groups (
   description TEXT,
   created_by  UUID REFERENCES profiles(id) NOT NULL,
   currency    TEXT NOT NULL DEFAULT 'USD',
+  type        TEXT NOT NULL DEFAULT 'group' CHECK (type IN ('group', 'direct')),
   created_at  TIMESTAMPTZ DEFAULT NOW()
 );
 
@@ -68,6 +69,7 @@ CREATE TABLE expenses (
   currency     TEXT NOT NULL DEFAULT 'USD',
   paid_by      UUID REFERENCES profiles(id) NOT NULL,
   split_type   TEXT NOT NULL CHECK (split_type IN ('equal', 'exact', 'percentage', 'shares')),
+  category     TEXT NOT NULL DEFAULT 'other' CHECK (category IN ('food','travel','transport','groceries','entertainment','utilities','rent','health','shopping','other')),
   date         DATE NOT NULL DEFAULT CURRENT_DATE,
   notes        TEXT,
   created_by   UUID REFERENCES profiles(id) NOT NULL,
@@ -104,6 +106,20 @@ CREATE TABLE settlements (
   notes      TEXT,
   created_by UUID REFERENCES profiles(id) NOT NULL,
   created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- ============================================================
+-- INVITES
+-- ============================================================
+CREATE TABLE invites (
+  id            UUID DEFAULT uuid_generate_v4() PRIMARY KEY,
+  group_id      UUID REFERENCES groups(id) ON DELETE CASCADE NOT NULL,
+  invited_by    UUID REFERENCES profiles(id) NOT NULL,
+  invitee_email TEXT NOT NULL,
+  invitee_id    UUID REFERENCES profiles(id),
+  status        TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'accepted', 'declined')),
+  created_at    TIMESTAMPTZ DEFAULT NOW(),
+  UNIQUE(group_id, invitee_email)
 );
 
 -- ============================================================
@@ -145,7 +161,7 @@ BEGIN
   );
   RETURN NEW;
 END;
-$$ language 'plpgsql' SECURITY DEFINER;
+$$ language 'plpgsql' SECURITY DEFINER SET search_path = public;
 
 CREATE TRIGGER on_auth_user_created
   AFTER INSERT ON auth.users
@@ -162,6 +178,7 @@ ALTER TABLE expense_splits    ENABLE ROW LEVEL SECURITY;
 ALTER TABLE settlements       ENABLE ROW LEVEL SECURITY;
 ALTER TABLE activity_log      ENABLE ROW LEVEL SECURITY;
 ALTER TABLE recurring_expenses ENABLE ROW LEVEL SECURITY;
+ALTER TABLE invites            ENABLE ROW LEVEL SECURITY;
 
 -- ============================================================
 -- HELPER FUNCTIONS (SECURITY DEFINER to avoid RLS recursion)
@@ -185,7 +202,7 @@ CREATE POLICY "profiles_select_all" ON profiles FOR SELECT USING (true);
 CREATE POLICY "profiles_update_own" ON profiles FOR UPDATE USING (auth.uid() = id);
 
 -- Groups
-CREATE POLICY "groups_select_member" ON groups FOR SELECT USING (public.is_group_member(id));
+CREATE POLICY "groups_select_member" ON groups FOR SELECT USING (created_by = auth.uid() OR public.is_group_member(id));
 CREATE POLICY "groups_insert_auth"   ON groups FOR INSERT WITH CHECK (auth.uid() = created_by);
 CREATE POLICY "groups_update_admin"  ON groups FOR UPDATE USING (public.is_group_admin(id));
 
@@ -224,3 +241,19 @@ CREATE POLICY "recurring_select_member" ON recurring_expenses FOR SELECT USING (
 CREATE POLICY "recurring_insert_member" ON recurring_expenses FOR INSERT WITH CHECK (public.is_group_member(group_id));
 CREATE POLICY "recurring_update_member" ON recurring_expenses FOR UPDATE USING (public.is_group_member(group_id));
 CREATE POLICY "recurring_delete_creator" ON recurring_expenses FOR DELETE USING (created_by = auth.uid() OR public.is_group_admin(group_id));
+
+-- Invites
+CREATE POLICY "invites_select" ON invites FOR SELECT USING (
+  invitee_id = auth.uid()
+  OR invited_by = auth.uid()
+  OR public.is_group_member(group_id)
+);
+CREATE POLICY "invites_insert" ON invites FOR INSERT WITH CHECK (
+  public.is_group_member(group_id) AND invited_by = auth.uid()
+);
+CREATE POLICY "invites_update" ON invites FOR UPDATE USING (
+  invitee_id = auth.uid()
+);
+CREATE POLICY "invites_delete" ON invites FOR DELETE USING (
+  invited_by = auth.uid() OR public.is_group_admin(group_id)
+);

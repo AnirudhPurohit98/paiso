@@ -56,7 +56,7 @@ export default function NewGroupPage() {
           <select
             name="currency"
             defaultValue="USD"
-            className="h-10 w-full rounded-lg border border-gray-300 bg-white px-3 text-sm text-gray-900 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+            className="h-10 w-full rounded-lg border border-gray-300 bg-white px-3 text-sm text-gray-900 focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500/20"
           >
             {CURRENCIES.map(c => (
               <option key={c} value={c}>{c}</option>
@@ -68,7 +68,7 @@ export default function NewGroupPage() {
           label="Invite members by email"
           name="member_emails"
           placeholder="alice@example.com, bob@example.com"
-          hint="Comma-separated. Members must already have a Splitr account."
+          hint="Comma-separated. Members must already have a Paiso account."
         />
 
         {error && (

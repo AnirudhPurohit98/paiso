@@ -61,7 +61,7 @@ export default function SettleForm({ groupId, currency, members, currentUserId, 
                 key={i}
                 type="button"
                 onClick={() => selectDebt(debt)}
-                className="rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-700 hover:bg-emerald-100 transition-colors"
+                className="rounded-full bg-orange-50 px-3 py-1.5 text-xs font-medium text-orange-700 hover:bg-orange-100 transition-colors"
               >
                 {debt.from_user_id === currentUserId ? 'You' : debt.from_profile?.full_name?.split(' ')[0]}
                 {' → '}
@@ -82,7 +82,7 @@ export default function SettleForm({ groupId, currency, members, currentUserId, 
           <select
             value={paidBy}
             onChange={e => setPaidBy(e.target.value)}
-            className="h-10 w-full rounded-lg border border-gray-300 bg-white px-3 text-sm text-gray-900 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+            className="h-10 w-full rounded-lg border border-gray-300 bg-white px-3 text-sm text-gray-900 focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500/20"
           >
             {members.map(m => (
               <option key={m.user_id} value={m.user_id}>
@@ -97,7 +97,7 @@ export default function SettleForm({ groupId, currency, members, currentUserId, 
           <select
             value={paidTo}
             onChange={e => setPaidTo(e.target.value)}
-            className="h-10 w-full rounded-lg border border-gray-300 bg-white px-3 text-sm text-gray-900 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+            className="h-10 w-full rounded-lg border border-gray-300 bg-white px-3 text-sm text-gray-900 focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500/20"
           >
             {members
               .filter(m => m.user_id !== paidBy)

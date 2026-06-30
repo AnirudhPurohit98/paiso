@@ -1,6 +1,6 @@
-# Splitr
+# Paiso
 
-A self-hosted alternative to Splitwise. Track shared expenses, split bills, and settle up with friends — built with Next.js and Supabase.
+Split without the drama. Track shared expenses, split bills, and settle up with friends — built with Next.js and Supabase.
 
 ## Features
 
@@ -32,7 +32,7 @@ A self-hosted alternative to Splitwise. Track shared expenses, split bills, and 
 
 ```bash
 git clone <your-repo-url>
-cd Splitr
+cd paiso
 npm install
 ```
 

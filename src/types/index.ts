@@ -13,6 +13,7 @@ export type Group = {
   created_by: string
   created_at: string
   currency: string
+  type: 'group' | 'direct'
 }
 
 export type GroupMember = {
@@ -26,6 +27,8 @@ export type GroupMember = {
 
 export type SplitType = 'equal' | 'exact' | 'percentage' | 'shares'
 
+export type ExpenseCategory = 'food' | 'travel' | 'transport' | 'groceries' | 'entertainment' | 'utilities' | 'rent' | 'health' | 'shopping' | 'other'
+
 export type Expense = {
   id: string
   group_id: string
@@ -34,6 +37,7 @@ export type Expense = {
   currency: string
   paid_by: string
   split_type: SplitType
+  category: ExpenseCategory
   date: string
   notes: string | null
   created_by: string
@@ -116,4 +120,18 @@ export type Debt = {
   amount: number
   from_profile: Profile
   to_profile: Profile
+}
+
+export type InviteStatus = 'pending' | 'accepted' | 'declined'
+
+export type Invite = {
+  id: string
+  group_id: string
+  invited_by: string
+  invitee_email: string
+  invitee_id: string | null
+  status: InviteStatus
+  created_at: string
+  group: { id: string; name: string; currency: string } | null
+  invited_by_profile: Profile | null
 }

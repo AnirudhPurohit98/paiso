@@ -8,7 +8,8 @@ import { formatCurrency, roundTo2 } from '@/lib/utils'
 import Button from '@/components/ui/Button'
 import Input from '@/components/ui/Input'
 import Avatar from '@/components/ui/Avatar'
-import type { GroupMember, SplitType } from '@/types'
+import CategoryPicker from '@/components/ui/CategoryPicker'
+import type { GroupMember, SplitType, ExpenseCategory } from '@/types'
 
 interface Props {
   groupId: string
@@ -68,6 +69,7 @@ function buildSplits(
 export default function ExpenseForm({ groupId, groupName, currency, members, currentUserId }: Props) {
   const [title, setTitle] = useState('')
   const [amount, setAmount] = useState('')
+  const [category, setCategory] = useState<ExpenseCategory>('other')
   const [date, setDate] = useState(new Date().toISOString().split('T')[0])
   const [paidBy, setPaidBy] = useState(currentUserId)
   const [splitType, setSplitType] = useState<SplitType>('equal')
@@ -129,6 +131,7 @@ export default function ExpenseForm({ groupId, groupName, currency, members, cur
         currency,
         paidBy,
         splitType,
+        category,
         date,
         notes,
         entries.filter(e => e.included).map(e => ({
@@ -173,6 +176,8 @@ export default function ExpenseForm({ groupId, groupName, currency, members, cur
           required
         />
 
+        <CategoryPicker value={category} onChange={setCategory} />
+
         <div className="grid grid-cols-2 gap-4">
           <Input
             label={`Amount (${currency})`}
@@ -199,7 +204,7 @@ export default function ExpenseForm({ groupId, groupName, currency, members, cur
           <select
             value={paidBy}
             onChange={e => setPaidBy(e.target.value)}
-            className="h-10 w-full rounded-lg border border-gray-300 bg-white px-3 text-sm text-gray-900 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+            className="h-10 w-full rounded-lg border border-gray-300 bg-white px-3 text-sm text-gray-900 focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500/20"
           >
             {members.map(m => (
               <option key={m.user_id} value={m.user_id}>
@@ -253,7 +258,7 @@ export default function ExpenseForm({ groupId, groupName, currency, members, cur
                   onClick={() => toggleIncluded(entry.user_id)}
                   className={`flex h-5 w-5 shrink-0 items-center justify-center rounded border-2 transition-colors ${
                     entry.included
-                      ? 'border-emerald-500 bg-emerald-500 text-white'
+                      ? 'border-orange-500 bg-orange-500 text-white'
                       : 'border-gray-300'
                   }`}
                 >
@@ -280,7 +285,7 @@ export default function ExpenseForm({ groupId, groupName, currency, members, cur
                     value={entry.amount || ''}
                     onChange={e => updateEntry(entry.user_id, 'amount', parseFloat(e.target.value) || 0)}
                     disabled={!entry.included}
-                    className="w-24 rounded-lg border border-gray-200 px-2 py-1 text-right text-sm focus:border-emerald-500 focus:outline-none disabled:opacity-50"
+                    className="w-24 rounded-lg border border-gray-200 px-2 py-1 text-right text-sm focus:border-orange-500 focus:outline-none disabled:opacity-50"
                     placeholder="0.00"
                   />
                 )}
@@ -294,7 +299,7 @@ export default function ExpenseForm({ groupId, groupName, currency, members, cur
                       value={entry.percentage || ''}
                       onChange={e => updateEntry(entry.user_id, 'percentage', parseFloat(e.target.value) || 0)}
                       disabled={!entry.included}
-                      className="w-20 rounded-lg border border-gray-200 px-2 py-1 text-right text-sm focus:border-emerald-500 focus:outline-none disabled:opacity-50"
+                      className="w-20 rounded-lg border border-gray-200 px-2 py-1 text-right text-sm focus:border-orange-500 focus:outline-none disabled:opacity-50"
                     />
                     <span className="text-sm text-gray-400">%</span>
                   </div>
@@ -308,7 +313,7 @@ export default function ExpenseForm({ groupId, groupName, currency, members, cur
                       value={entry.shares || ''}
                       onChange={e => updateEntry(entry.user_id, 'shares', parseInt(e.target.value) || 0)}
                       disabled={!entry.included}
-                      className="w-16 rounded-lg border border-gray-200 px-2 py-1 text-right text-sm focus:border-emerald-500 focus:outline-none disabled:opacity-50"
+                      className="w-16 rounded-lg border border-gray-200 px-2 py-1 text-right text-sm focus:border-orange-500 focus:outline-none disabled:opacity-50"
                     />
                     <span className="text-xs text-gray-400">shares</span>
                   </div>
